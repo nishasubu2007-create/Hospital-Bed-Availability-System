@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Resource Management | Real-Time Hospital System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="container nav-wrapper">
+            <a href="{{ url_for('index') }}" class="brand">
+                <div class="brand-icon"><i class="fa-solid fa-hospital-user"></i></div>
+                <div class="brand-text">MED<span>AVAIL</span></div>
+            </a>
+
+            <ul class="nav-links">
+                <li><a href="{{ url_for('index') }}" class="nav-link"><i class="fa-solid fa-chart-line"></i> Dashboard</a></li>
+                <li><a href="{{ url_for('hospital_list') }}" class="nav-link"><i class="fa-solid fa-hospital"></i> Hospitals</a></li>
+                <li><a href="{{ url_for('emergency') }}" class="nav-link emergency-btn"><i class="fa-solid fa-truck-medical"></i> Emergency Match</a></li>
+                <li><a href="{{ url_for('admin') }}" class="nav-link active"><i class="fa-solid fa-user-gear"></i> Admin Portal</a></li>
+                <li><a href="{{ url_for('logout') }}" class="nav-link"><i class="fa-solid fa-right-from-bracket"></i> Logout</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="container">
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div style="margin-top: 20px;">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <header class="page-header">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
+                <div>
+                    <h1 class="page-title">Hospital Resource Admin Management</h1>
+                    <p class="page-subtitle">Update bed, ICU, ventilator, and emergency room counts, and manage patient admission requests.</p>
+                </div>
+                <div style="background: rgba(0, 242, 254, 0.1); border: 1px solid var(--cyan-primary); padding: 8px 16px; border-radius: var(--radius-sm); font-size: 0.88rem; color: var(--cyan-primary);">
+                    <i class="fa-solid fa-user-shield"></i> Logged in as <strong>{{ session.get('user', 'Admin') }}</strong>
+                </div>
+            </div>
+        </header>
+
+        <!-- Section 1: Patient Admission Requests Queue -->
+        <section class="glass-panel" style="border: 1px solid var(--cyan-primary); margin-bottom: 32px;">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <i class="fa-solid fa-bed-pulse" style="color: var(--cyan-primary);"></i> Incoming Patient Admission Requests
+                </div>
+            </div>
+
+            {% if requests %}
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Req ID</th>
+                                <th>Patient Name</th>
+                                <th>Contact Phone</th>
+                                <th>Hospital</th>
+                                <th>Emergency Level</th>
+                                <th>Resource</th>
+                                <th>Requested On</th>
+                                <th>Admission Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for r in requests %}
+                            <tr>
+                                <td><strong>#{{ r.id }}</strong></td>
+                                <td><strong style="color: var(--text-main);"><i class="fa-solid fa-user" style="color: var(--emerald-primary);"></i> {{ r.patient_name }}</strong></td>
+                                <td><a href="tel:{{ r.patient_phone }}" style="color: var(--emerald-primary);">📞 {{ r.patient_phone }}</a></td>
+                                <td><strong style="color: var(--emerald-dark);">{{ r.hospital_name }}</strong></td>
+                                <td>
+                                    {% if r.emergency_level == 'Critical' %}
+                                        <span style="color: #ef4444; font-weight: 700;">Critical</span>
+                                    {% else %}
+                                        <span style="color: #d97706;">{{ r.emergency_level }}</span>
+                                    {% endif %}
+                                </td>
+                                <td><span style="color: var(--emerald-primary); font-weight: 600;">{{ r.required_resource|upper }}</span></td>
+                                <td style="font-size: 0.82rem; color: var(--text-muted);">{{ r.created_at }}</td>
+                                <td>
+                                    {% if r.status == 'Pending' %}
+                                        <span class="badge badge-limited"><span class="badge-dot"></span> Pending</span>
+                                    {% elif r.status == 'Approved' %}
+                                        <span class="badge badge-available"><span class="badge-dot"></span> Approved</span>
+                                    {% elif r.status == 'Discharged' %}
+                                        <span class="badge" style="background: #e5e7eb; color: #4b5563;"><span class="badge-dot"></span> Discharged</span>
+                                    {% else %}
+                                        <span class="badge badge-full"><span class="badge-dot"></span> {{ r.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if r.status == 'Approved' or r.status == 'Pending' %}
+                                        <button type="button" class="btn btn-secondary" style="padding: 4px 10px; font-size: 0.78rem;" onclick="dischargePatient({{ r.id }})">
+                                            <i class="fa-solid fa-person-walking-arrow-right"></i> Discharge & Release Bed
+                                        </button>
+                                    {% else %}
+                                        <span style="font-size: 0.8rem; color: var(--text-muted);">Bed Freed</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div style="text-align: center; padding: 24px; color: var(--text-muted);">
+                    No patient admission requests submitted yet.
+                </div>
+            {% endif %}
+        </section>
+
+        <!-- Section 2: Real-Time Hospital Capacity Controls -->
+        <section class="glass-panel">
+            <h3 class="panel-title" style="margin-bottom: 24px;">
+                <i class="fa-solid fa-sliders"></i> Real-Time Resource Availability Controls
+            </h3>
+
+            <div style="display: flex; flex-direction: column; gap: 24px;">
+                {% for h in hospitals %}
+                <div style="background: rgba(10, 18, 36, 0.7); border: 1px solid var(--border-cyan); border-radius: var(--radius-md); padding: 24px;">
+                    
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+                        <div>
+                            <h4 style="font-size: 1.2rem; color: #ffffff;">{{ h.name }}</h4>
+                            <p style="font-size: 0.88rem; color: var(--text-muted);"><i class="fa-solid fa-location-dot"></i> {{ h.location }} &bull; {{ h.contact }}</p>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <span id="badge-hospital-{{ h.id }}" class="badge badge-{{ h.status|lower }}">
+                                <span class="badge-dot"></span> {{ h.status }}
+                            </span>
+                            <span style="font-size: 0.8rem; color: var(--text-muted);">
+                                Last updated: <span id="time-hospital-{{ h.id }}">{{ h.last_updated }}</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Update Form -->
+                    <form class="admin-update-form" data-hospital-id="{{ h.id }}">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; align-items: end;">
+                            
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 0.8rem;">Available General Beds (Max: {{ h.total_beds }})</label>
+                                <input type="number" name="available_beds" class="form-control" min="0" max="{{ h.total_beds }}" value="{{ h.available_beds }}" required>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 0.8rem;">Available ICU Beds (Max: {{ h.total_icu }})</label>
+                                <input type="number" name="available_icu" class="form-control" min="0" max="{{ h.total_icu }}" value="{{ h.available_icu }}" required>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 0.8rem;">Available Ventilators (Max: {{ h.total_ventilators }})</label>
+                                <input type="number" name="available_ventilators" class="form-control" min="0" max="{{ h.total_ventilators }}" value="{{ h.available_ventilators }}" required>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 0.8rem;">Available Emergency Beds (Max: {{ h.total_emergency }})</label>
+                                <input type="number" name="available_emergency" class="form-control" min="0" max="{{ h.total_emergency }}" value="{{ h.available_emergency }}" required>
+                            </div>
+
+                            <div>
+                                <button type="submit" class="btn btn-primary btn-block">
+                                    <i class="fa-solid fa-floppy-disk"></i> Update
+                                </button>
+                            </div>
+
+                        </div>
+                        <div id="status-msg-{{ h.id }}" style="margin-top: 10px; font-size: 0.88rem; min-height: 20px;"></div>
+                    </form>
+
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <p>Real-Time Hospital Bed and ICU Availability System &copy; 2026</p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+</body>
+</html>

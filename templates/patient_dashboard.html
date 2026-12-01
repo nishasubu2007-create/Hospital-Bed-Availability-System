@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patient Portal | Real-Time Hospital System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="container nav-wrapper">
+            <a href="{{ url_for('index') }}" class="brand">
+                <div class="brand-icon"><i class="fa-solid fa-hospital-user"></i></div>
+                <div class="brand-text">MED<span>AVAIL</span></div>
+            </a>
+
+            <ul class="nav-links">
+                <li><a href="{{ url_for('index') }}" class="nav-link"><i class="fa-solid fa-chart-line"></i> Dashboard</a></li>
+                <li><a href="{{ url_for('hospital_list') }}" class="nav-link"><i class="fa-solid fa-hospital"></i> Hospitals</a></li>
+                <li><a href="{{ url_for('emergency') }}" class="nav-link emergency-btn"><i class="fa-solid fa-truck-medical"></i> Emergency Match</a></li>
+                <li><a href="{{ url_for('patient_dashboard') }}" class="nav-link active"><i class="fa-solid fa-user"></i> Patient Portal</a></li>
+                <li><a href="{{ url_for('logout') }}" class="nav-link"><i class="fa-solid fa-right-from-bracket"></i> Logout</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="container">
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div style="margin-top: 20px;">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <header class="page-header">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
+                <div>
+                    <h1 class="page-title">Patient Portal</h1>
+                    <p class="page-subtitle">Welcome back, <strong>{{ session.get('user', 'Patient') }}</strong>! Track your emergency bed reservations and hospital matching.</p>
+                </div>
+                <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid #10b981; padding: 8px 16px; border-radius: var(--radius-sm); font-size: 0.88rem; color: #34d399;">
+                    <i class="fa-solid fa-circle-check"></i> Patient Account Active
+                </div>
+            </div>
+        </header>
+
+        <!-- Patient Profile Details Card -->
+        <section class="glass-panel" style="margin-bottom: 28px;">
+            <h3 class="panel-title" style="margin-bottom: 16px;">
+                <i class="fa-solid fa-address-card"></i> Patient Profile Information
+            </h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; font-size: 0.95rem; color: var(--text-light);">
+                <div>
+                    <strong style="color: var(--text-muted);">Full Name:</strong><br>
+                    <span style="font-size: 1.1rem; color: #ffffff;">{{ user.name if user else session.get('user') }}</span>
+                </div>
+                <div>
+                    <strong style="color: var(--text-muted);">Username:</strong><br>
+                    <span>{{ user.username if user else session.get('username') }}</span>
+                </div>
+                <div>
+                    <strong style="color: var(--text-muted);">Contact Phone:</strong><br>
+                    <span>{{ user.phone if user and user.phone else '+91 98765 43210' }}</span>
+                </div>
+                <div>
+                    <strong style="color: var(--text-muted);">Account Role:</strong><br>
+                    <span class="badge badge-available">Patient</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Emergency Bed Reservations Tracking Table -->
+        <section class="glass-panel">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <i class="fa-solid fa-bed-pulse"></i> Your Emergency Bed Reservation Requests
+                </div>
+                <a href="{{ url_for('emergency') }}" class="btn btn-primary" style="font-size: 0.88rem; padding: 8px 16px;">
+                    <i class="fa-solid fa-plus"></i> New Emergency Request
+                </a>
+            </div>
+
+            {% if requests %}
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Req ID</th>
+                                <th>Patient Name & Phone</th>
+                                <th>Hospital Name</th>
+                                <th>Severity Level</th>
+                                <th>Required Resource</th>
+                                <th>Requested On</th>
+                                <th>Status</th>
+                                <th>Live Navigation</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for r in requests %}
+                            <tr>
+                                <td><strong>#{{ r.id }}</strong></td>
+                                <td>
+                                    <strong style="color: var(--text-main);"><i class="fa-solid fa-user" style="color: var(--emerald-primary);"></i> {{ r.patient_name }}</strong>
+                                    <div style="font-size: 0.8rem; color: var(--text-muted);"><i class="fa-solid fa-phone"></i> {{ r.patient_phone }}</div>
+                                </td>
+                                <td>
+                                    <strong style="color: var(--emerald-dark);">{{ r.hospital_name }}</strong>
+                                    {% if r.distance_km %}
+                                        <div style="font-size: 0.8rem; color: var(--emerald-primary); font-weight: 600;">{{ r.distance_km }} km away (~{{ r.eta_minutes }} mins)</div>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if r.emergency_level == 'Critical' %}
+                                        <span style="color: #ef4444; font-weight: 700;">Critical</span>
+                                    {% else %}
+                                        <span style="color: #d97706;">{{ r.emergency_level }}</span>
+                                    {% endif %}
+                                </td>
+                                <td><span style="color: var(--emerald-primary); font-weight: 600;">{{ r.required_resource|upper }}</span></td>
+                                <td style="font-size: 0.85rem; color: var(--text-muted);">{{ r.created_at }}</td>
+                                <td>
+                                    {% if r.status == 'Pending' %}
+                                        <span class="badge badge-limited"><span class="badge-dot"></span> Pending Approval</span>
+                                    {% elif r.status == 'Approved' %}
+                                        <span class="badge badge-available"><span class="badge-dot"></span> Approved</span>
+                                    {% elif r.status == 'Discharged' %}
+                                        <span class="badge" style="background: #e5e7eb; color: #4b5563;"><span class="badge-dot"></span> Discharged</span>
+                                    {% else %}
+                                        <span class="badge badge-full"><span class="badge-dot"></span> {{ r.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                        <a href="/hospital/{{ r.hospital_id }}#routeMapSection" class="btn btn-primary" style="padding: 6px 10px; font-size: 0.8rem;">
+                                            <i class="fa-solid fa-route"></i> 🗺️ Route Map
+                                        </a>
+                                        {% if r.google_maps_url %}
+                                            <a href="{{ r.google_maps_url }}" target="_blank" class="btn btn-secondary" style="padding: 6px 10px; font-size: 0.8rem;">
+                                                <i class="fa-solid fa-diamond-turn-right"></i> GPS
+                                            </a>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div style="text-align: center; padding: 40px; color: var(--text-muted);">
+                    <i class="fa-solid fa-notes-medical" style="font-size: 2.5rem; margin-bottom: 12px; color: var(--cyan-primary);"></i>
+                    <h4>No Emergency Bed Requests Found</h4>
+                    <p style="margin-top: 6px;">Use the Emergency Match tool to submit your first admission request.</p>
+                    <a href="{{ url_for('emergency') }}" class="btn btn-primary" style="margin-top: 16px;">
+                        Start Emergency Match
+                    </a>
+                </div>
+            {% endif %}
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <p>Real-Time Hospital Bed and ICU Availability System &copy; 2026</p>
+        </div>
+    </footer>
+
+</body>
+</html>

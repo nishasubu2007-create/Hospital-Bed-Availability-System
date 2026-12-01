@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ hospital.name }} - Real-Time Resource Status & Pan-India Route Map</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet Map CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        @keyframes pulseGps {
+            0% { transform: scale(0.9); opacity: 0.9; }
+            50% { transform: scale(1.4); opacity: 0.3; }
+            100% { transform: scale(1.8); opacity: 0; }
+        }
+        .map-container {
+            width: 100%;
+            height: 440px;
+            border-radius: var(--radius-md);
+            border: 2px solid var(--border-green);
+            box-shadow: var(--shadow-glow);
+            z-index: 10;
+        }
+        .telemetry-pill {
+            background: #ffffff;
+            border: 1px solid var(--border-green);
+            padding: 12px 16px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 2px 8px rgba(5, 150, 105, 0.05);
+        }
+        .telemetry-title {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .telemetry-value {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--emerald-primary);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="container nav-wrapper">
+            <a href="{{ url_for('index') }}" class="brand">
+                <div class="brand-icon"><i class="fa-solid fa-hospital-user"></i></div>
+                <div class="brand-text">MED<span>AVAIL</span></div>
+            </a>
+
+            <ul class="nav-links">
+                <li><a href="{{ url_for('index') }}" class="nav-link"><i class="fa-solid fa-chart-line"></i> Dashboard</a></li>
+                <li><a href="{{ url_for('hospital_list') }}" class="nav-link active"><i class="fa-solid fa-hospital"></i> Hospitals</a></li>
+                <li><a href="{{ url_for('emergency') }}" class="nav-link emergency-btn"><i class="fa-solid fa-truck-medical"></i> Emergency Match</a></li>
+                {% if session.get('logged_in') %}
+                    {% if session.get('role') == 'admin' %}
+                        <li><a href="{{ url_for('admin') }}" class="nav-link"><i class="fa-solid fa-user-gear"></i> Admin Portal</a></li>
+                    {% else %}
+                        <li><a href="{{ url_for('patient_dashboard') }}" class="nav-link"><i class="fa-solid fa-user"></i> Patient Portal</a></li>
+                    {% endif %}
+                    <li><a href="{{ url_for('logout') }}" class="nav-link"><i class="fa-solid fa-right-from-bracket"></i> Logout</a></li>
+                {% else %}
+                    <li><a href="{{ url_for('login') }}" class="nav-link"><i class="fa-solid fa-right-to-bracket"></i> Login</a></li>
+                    <li><a href="{{ url_for('register') }}" class="nav-link"><i class="fa-solid fa-user-plus"></i> Register</a></li>
+                {% endif %}
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="container">
+
+        <div style="margin-top: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+            <a href="{{ url_for('hospital_list') }}" class="btn btn-secondary" style="padding: 8px 16px; font-size: 0.88rem;">
+                <i class="fa-solid fa-arrow-left"></i> Back to Hospitals List
+            </a>
+            <div style="display: flex; gap: 10px;">
+                <a href="#routeMapSection" class="btn btn-secondary" style="padding: 8px 16px; font-size: 0.88rem;">
+                    <i class="fa-solid fa-map-location-dot"></i> View Route Map
+                </a>
+                <a href="#directBookingSection" class="btn btn-primary" style="padding: 8px 16px; font-size: 0.88rem;">
+                    <i class="fa-solid fa-bed"></i> Book / Reserve Bed
+                </a>
+            </div>
+        </div>
+
+        <header class="page-header" style="margin-bottom: 20px; margin-top: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
+                <div>
+                    <h1 class="page-title">{{ hospital.name }}</h1>
+                    <p class="page-subtitle"><i class="fa-solid fa-location-dot" style="color: var(--emerald-primary);"></i> {{ hospital.address }}</p>
+                </div>
+                <div>
+                    <span id="hospitalStatusBadge" class="badge badge-{{ hospital.status|lower }}" style="font-size: 1.05rem; padding: 8px 22px;">
+                        <span class="badge-dot"></span> {{ hospital.status }}
+                    </span>
+                </div>
+            </div>
+        </header>
+
+        <!-- SECTION 1: PAN-INDIA LIVE GPS NAVIGATION & ROUTE MAP -->
+        <section id="routeMapSection" class="glass-panel" style="margin-bottom: 32px; border: 2px solid var(--border-green); background: #ffffff;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+                <div>
+                    <h3 class="panel-title" style="margin-bottom: 4px; color: var(--emerald-dark);">
+                        <i class="fa-solid fa-route" style="color: var(--emerald-primary);"></i> Pan-India Live Route & GPS Navigation
+                    </h3>
+                    <p style="font-size: 0.88rem; color: var(--text-muted); margin: 0;" id="userLocationBadge">
+                        <i class="fa-solid fa-location-crosshairs" style="color: var(--emerald-primary);"></i> Live Route Tracking from Your Location to {{ hospital.name }}
+                    </p>
+                </div>
+
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <a id="openGoogleMapsBtn" href="https://www.google.com/maps/dir/?api=1&destination={{ hospital.latitude }},{{ hospital.longitude }}&travelmode=driving" target="_blank" class="btn btn-primary" style="padding: 8px 16px; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 8px; font-weight: 700;">
+                        <i class="fa-brands fa-google"></i> 🗺️ Open in Google Maps Navigation
+                    </a>
+                </div>
+            </div>
+
+            <!-- Set Any Place in India as Starting Point -->
+            <div style="background: #f0fdf4; border: 1px solid var(--border-green); padding: 16px; border-radius: var(--radius-sm); margin-bottom: 16px;">
+                <label style="font-weight: 700; font-size: 0.9rem; color: var(--emerald-dark); display: block; margin-bottom: 8px;">
+                    <i class="fa-solid fa-location-arrow" style="color: var(--emerald-primary);"></i> Set Starting / Pickup Location (Any Place, City or Town in India):
+                </label>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+                    <input type="text" id="originLocationInput" class="form-control" style="flex: 2; min-width: 240px;" placeholder="Type any place in India e.g. Trichy, Madurai, Salem, Coimbatore, Chennai, Bangalore, Erode, Tirunelveli, Thanjavur..." value="{{ initial_origin or hospital.location }}">
+                    <button type="button" id="originUpdateBtn" class="btn btn-primary" style="padding: 10px 18px; font-weight: 700;">
+                        <i class="fa-solid fa-magnifying-glass-location"></i> Update Route
+                    </button>
+                    <button type="button" id="detectGpsBtn" class="btn btn-secondary" style="padding: 10px 16px;">
+                        <i class="fa-solid fa-crosshairs"></i> 📍 Use My Live GPS
+                    </button>
+                </div>
+
+                <!-- Quick Location Selector Chips -->
+                <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                    <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted);">Quick Place Selector:</span>
+                    <button type="button" class="btn btn-secondary" style="padding: 3px 8px; font-size: 0.75rem;" onclick="setOriginLocation('Trichy')">📍 Trichy</button>
+                    <button type="button" class="btn btn-secondary" style="padding: 3px 8px; font-size: 0.75rem;" onclick="setOriginLocation('Madurai')">📍 Madurai</button>
+                    <button type="button" class="btn btn-secondary" style="padding: 3px 8px; font-size: 0.75rem;" onclick="setOriginLocation('Coimbatore')">📍 Coimbatore</button>
+                    <button type="button" class="btn btn-secondary" style="padding: 3px 8px; font-size: 0.75rem;" onclick="setOriginLocation('Salem')">📍 Salem</button>
+                    <button type="button" class="btn btn-secondary" style="padding: 3px 8px; font-size: 0.75rem;" onclick="setOriginLocation('Chennai')">📍 Chennai</button>
+                    <button type="button" class="btn btn-secondary" style="padding: 3px 8px; font-size: 0.75rem;" onclick="setOriginLocation('Thanjavur')">📍 Thanjavur</button>
+                    <button type="button" class="btn btn-secondary" style="padding: 3px 8px; font-size: 0.75rem;" onclick="setOriginLocation('Tirunelveli')">📍 Tirunelveli</button>
+                    <button type="button" class="btn btn-secondary" style="padding: 3px 8px; font-size: 0.75rem;" onclick="setOriginLocation('Erode')">📍 Erode</button>
+                    <button type="button" class="btn btn-secondary" style="padding: 3px 8px; font-size: 0.75rem;" onclick="setOriginLocation('Tiruppur')">📍 Tiruppur</button>
+                    <button type="button" class="btn btn-secondary" style="padding: 3px 8px; font-size: 0.75rem;" onclick="setOriginLocation('Vellore')">📍 Vellore</button>
+                    <button type="button" class="btn btn-secondary" style="padding: 3px 8px; font-size: 0.75rem;" onclick="setOriginLocation('Bangalore')">📍 Bangalore</button>
+                    <button type="button" class="btn btn-secondary" style="padding: 3px 8px; font-size: 0.75rem;" onclick="setOriginLocation('Puducherry')">📍 Puducherry</button>
+                    <button type="button" class="btn btn-secondary" style="padding: 3px 8px; font-size: 0.75rem;" onclick="setOriginLocation('Hyderabad')">📍 Hyderabad</button>
+                </div>
+            </div>
+
+            <!-- Telemetry Metrics Bar -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px;">
+                <div class="telemetry-pill">
+                    <i class="fa-solid fa-road" style="font-size: 1.4rem; color: var(--emerald-primary);"></i>
+                    <div>
+                        <div class="telemetry-title">Roadway Distance</div>
+                        <div class="telemetry-value" id="liveDistanceText">Calculating...</div>
+                    </div>
+                </div>
+
+                <div class="telemetry-pill">
+                    <i class="fa-solid fa-clock" style="font-size: 1.4rem; color: #10b981;"></i>
+                    <div>
+                        <div class="telemetry-title">Estimated ETA</div>
+                        <div class="telemetry-value" id="liveEtaText">Calculating...</div>
+                    </div>
+                </div>
+
+                <div class="telemetry-pill">
+                    <i class="fa-solid fa-truck-medical" style="font-size: 1.4rem; color: #ef4444;"></i>
+                    <div>
+                        <div class="telemetry-title">Emergency Desk</div>
+                        <div class="telemetry-value" style="font-size: 0.95rem;">
+                            <a href="tel:{{ hospital.contact }}" style="color: var(--emerald-primary);">{{ hospital.contact }}</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="telemetry-pill">
+                    <i class="fa-solid fa-circle-check" style="font-size: 1.4rem; color: #059669;"></i>
+                    <div>
+                        <div class="telemetry-title">Hospital Status</div>
+                        <div class="telemetry-value" style="font-size: 0.95rem; color: #059669;">Open for Intake</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive Leaflet Map Container -->
+            <div id="hospitalRouteMap" class="map-container"></div>
+        </section>
+
+        <!-- SECTION 2: CAPACITY BREAKDOWN & DIRECT BED BOOKING -->
+        <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; margin-bottom: 36px;">
+            
+            <!-- Left Side: Comprehensive Resource Breakdown -->
+            <div>
+                <section class="glass-panel" style="background: #ffffff;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h3 class="panel-title" style="margin: 0; color: var(--emerald-dark);">
+                            <i class="fa-solid fa-bed-pulse"></i> Real-Time Capacity Breakdown
+                        </h3>
+                        <span style="font-size: 0.8rem; color: var(--text-muted);">
+                            <i class="fa-solid fa-clock"></i> {{ hospital.last_updated }}
+                        </span>
+                    </div>
+
+                    <!-- General Beds -->
+                    <div style="margin-bottom: 20px; background: #f9fafb; padding: 16px; border-radius: var(--radius-sm); border: 1px solid var(--border-muted);">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                            <span style="font-weight: 600; color: var(--text-main);"><i class="fa-solid fa-bed"></i> General Ward Beds</span>
+                            <span id="count-available-beds" style="color: var(--emerald-primary); font-weight: 700;">{{ hospital.available_beds }} / {{ hospital.total_beds }} Available</span>
+                        </div>
+                        {% set bed_pct = ((hospital.available_beds / hospital.total_beds) * 100)|round if hospital.total_beds > 0 else 0 %}
+                        <div style="width: 100%; height: 10px; background: #e5e7eb; border-radius: 5px; overflow: hidden;">
+                            <div id="bar-available-beds" style="width: {{ bed_pct }}%; height: 100%; background: linear-gradient(90deg, #10b981, #059669); transition: width 0.5s ease;"></div>
+                        </div>
+                    </div>
+
+                    <!-- ICU Beds -->
+                    <div style="margin-bottom: 20px; background: #f9fafb; padding: 16px; border-radius: var(--radius-sm); border: 1px solid var(--border-muted);">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                            <span style="font-weight: 600; color: var(--text-main);"><i class="fa-solid fa-heart-pulse" style="color: #10b981;"></i> ICU Beds (Critical Care)</span>
+                            <span id="count-available-icu" style="color: #10b981; font-weight: 700;">{{ hospital.available_icu }} / {{ hospital.total_icu }} Available</span>
+                        </div>
+                        {% set icu_pct = ((hospital.available_icu / hospital.total_icu) * 100)|round if hospital.total_icu > 0 else 0 %}
+                        <div style="width: 100%; height: 10px; background: #e5e7eb; border-radius: 5px; overflow: hidden;">
+                            <div id="bar-available-icu" style="width: {{ icu_pct }}%; height: 100%; background: #10b981; transition: width 0.5s ease;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Ventilators -->
+                    <div style="margin-bottom: 20px; background: #f9fafb; padding: 16px; border-radius: var(--radius-sm); border: 1px solid var(--border-muted);">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                            <span style="font-weight: 600; color: var(--text-main);"><i class="fa-solid fa-lungs" style="color: #d97706;"></i> Ventilator Units (Oxygen Ready)</span>
+                            <span id="count-available-ventilators" style="color: #d97706; font-weight: 700;">{{ hospital.available_ventilators }} / {{ hospital.total_ventilators }} Available</span>
+                        </div>
+                        {% set vent_pct = ((hospital.available_ventilators / hospital.total_ventilators) * 100)|round if hospital.total_ventilators > 0 else 0 %}
+                        <div style="width: 100%; height: 10px; background: #e5e7eb; border-radius: 5px; overflow: hidden;">
+                            <div id="bar-available-ventilators" style="width: {{ vent_pct }}%; height: 100%; background: #d97706; transition: width 0.5s ease;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Emergency Beds -->
+                    <div style="margin-bottom: 20px; background: #f9fafb; padding: 16px; border-radius: var(--radius-sm); border: 1px solid var(--border-muted);">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                            <span style="font-weight: 600; color: var(--text-main);"><i class="fa-solid fa-truck-medical" style="color: #ef4444;"></i> Emergency Trauma Beds</span>
+                            <span id="count-available-emergency" style="color: #ef4444; font-weight: 700;">{{ hospital.available_emergency }} / {{ hospital.total_emergency }} Available</span>
+                        </div>
+                        {% set em_pct = ((hospital.available_emergency / hospital.total_emergency) * 100)|round if hospital.total_emergency > 0 else 0 %}
+                        <div style="width: 100%; height: 10px; background: #e5e7eb; border-radius: 5px; overflow: hidden;">
+                            <div id="bar-available-emergency" style="width: {{ em_pct }}%; height: 100%; background: #ef4444; transition: width 0.5s ease;"></div>
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap;">
+                        <a href="tel:{{ hospital.contact }}" class="btn btn-primary" style="flex: 1; text-align: center;">
+                            <i class="fa-solid fa-phone"></i> Call Emergency Desk
+                        </a>
+                        <a href="{{ url_for('emergency') }}" class="btn btn-secondary" style="flex: 1; text-align: center;">
+                            <i class="fa-solid fa-calculator"></i> Match Algorithm
+                        </a>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Right Side: Direct Instant Bed Booking & Reservation Form -->
+            <div id="directBookingSection">
+                <section class="glass-panel" style="background: #ffffff; border: 2px solid var(--border-green);">
+                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+                        <div style="background: #d1fae5; color: var(--emerald-primary); width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                            <i class="fa-solid fa-calendar-check"></i>
+                        </div>
+                        <div>
+                            <h3 class="panel-title" style="margin: 0; color: var(--emerald-dark); font-size: 1.15rem;">
+                                Instant Bed Reservation
+                            </h3>
+                            <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0;">Direct hospital admission request</p>
+                        </div>
+                    </div>
+
+                    <form id="directBookingForm">
+                        <div class="form-group">
+                            <label class="form-label"><i class="fa-solid fa-user-large"></i> Patient Full Name *</label>
+                            <input type="text" id="bookPatientName" class="form-control" placeholder="e.g. Ramesh Kumar" value="{{ patient_name or (session.get('user', '') if session.get('role') == 'patient' else '') }}" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label"><i class="fa-solid fa-phone"></i> Emergency Contact Phone *</label>
+                            <input type="tel" id="bookPatientPhone" class="form-control" placeholder="e.g. +91 98765 43210" value="{{ patient_phone }}" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label"><i class="fa-solid fa-bed"></i> Choose Required Bed Type *</label>
+                            <select id="bookBedType" class="form-select">
+                                <option value="icu" {% if hospital.available_icu > 0 %}selected{% endif %}>ICU Bed ({{ hospital.available_icu }} Available)</option>
+                                <option value="general" {% if hospital.available_beds > 0 and hospital.available_icu == 0 %}selected{% endif %}>General Ward Bed ({{ hospital.available_beds }} Available)</option>
+                                <option value="ventilator">Ventilator Unit ({{ hospital.available_ventilators }} Available)</option>
+                                <option value="emergency">Emergency Trauma Bed ({{ hospital.available_emergency }} Available)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label"><i class="fa-solid fa-triangle-exclamation"></i> Emergency Severity Level</label>
+                            <select id="bookEmergencyLevel" class="form-select">
+                                <option value="Critical" selected>Critical (Immediate Emergency Care)</option>
+                                <option value="Severe">Severe (Urgent Admission Required)</option>
+                                <option value="Moderate">Moderate (Urgent Inpatient Care)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label"><i class="fa-solid fa-location-dot"></i> Patient Starting / Pickup Location</label>
+                            <input type="text" id="bookPatientLocation" class="form-control" placeholder="Current Location / City" value="{{ initial_origin or hospital.location }}">
+                        </div>
+
+                        <div id="bookingErrorMsg" style="display: none; margin-bottom: 12px;"></div>
+
+                        <button type="submit" id="bookSubmitBtn" class="btn btn-primary btn-block" style="padding: 14px; font-weight: 700; font-size: 1rem;">
+                            <i class="fa-solid fa-bed-pulse"></i> 🚨 Confirm Bed Reservation
+                        </button>
+                    </form>
+
+                    <!-- Success Notification Container -->
+                    <div id="bookingSuccessNotification" style="display: none;"></div>
+                </section>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <p>Real-Time Hospital Bed and ICU Availability System &copy; 2026</p>
+        </div>
+    </footer>
+
+    <!-- Pass hospital metadata & initial origin to JavaScript -->
+    <script>
+        window.HOSPITAL_DATA = {
+            id: {{ hospital.id }},
+            name: {{ hospital.name|tojson }},
+            address: {{ hospital.address|tojson }},
+            location: {{ hospital.location|tojson }},
+            contact: {{ hospital.contact|tojson }},
+            latitude: {{ hospital.latitude }},
+            longitude: {{ hospital.longitude }},
+            status: {{ hospital.status|tojson }},
+            available_beds: {{ hospital.available_beds }},
+            available_icu: {{ hospital.available_icu }},
+            available_ventilators: {{ hospital.available_ventilators }},
+            available_emergency: {{ hospital.available_emergency }}
+        };
+        window.INITIAL_ORIGIN = {{ (initial_origin or '')|tojson }};
+        window.INITIAL_PATIENT_NAME = {{ (patient_name or '')|tojson }};
+        window.INITIAL_PATIENT_PHONE = {{ (patient_phone or '')|tojson }};
+    </script>
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Page Navigation & Route Script -->
+    <script src="{{ url_for('static', filename='js/hospital_details.js') }}"></script>
+
+</body>
+</html>

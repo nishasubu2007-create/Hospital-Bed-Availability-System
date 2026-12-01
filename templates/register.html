@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patient Registration | Real-Time Hospital System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="container nav-wrapper">
+            <a href="{{ url_for('index') }}" class="brand">
+                <div class="brand-icon"><i class="fa-solid fa-hospital-user"></i></div>
+                <div class="brand-text">MED<span>AVAIL</span></div>
+            </a>
+
+            <ul class="nav-links">
+                <li><a href="{{ url_for('index') }}" class="nav-link"><i class="fa-solid fa-chart-line"></i> Dashboard</a></li>
+                <li><a href="{{ url_for('hospital_list') }}" class="nav-link"><i class="fa-solid fa-hospital"></i> Hospitals</a></li>
+                <li><a href="{{ url_for('emergency') }}" class="nav-link emergency-btn"><i class="fa-solid fa-truck-medical"></i> Emergency Match</a></li>
+                <li><a href="{{ url_for('login') }}" class="nav-link"><i class="fa-solid fa-right-to-bracket"></i> Login</a></li>
+                <li><a href="{{ url_for('register') }}" class="nav-link active"><i class="fa-solid fa-user-plus"></i> Register</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="container" style="display: flex; align-items: center; justify-content: center; min-height: 80vh; padding: 40px 0;">
+
+        <div style="width: 100%; max-width: 500px;">
+
+            <!-- Flash Messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <div class="glass-panel" style="border: 1px solid var(--cyan-primary); padding: 36px;">
+                
+                <div style="text-align: center; margin-bottom: 24px;">
+                    <div style="width: 60px; height: 60px; background: rgba(0, 242, 254, 0.1); border: 1px solid var(--cyan-primary); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 1.6rem; color: var(--cyan-primary); margin-bottom: 12px;">
+                        <i class="fa-solid fa-id-card"></i>
+                    </div>
+                    <h2 style="color: #ffffff; font-size: 1.6rem;">Create Patient Account</h2>
+                    <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 4px;">Sign up to request emergency beds and track hospital admissions</p>
+                </div>
+
+                <form method="POST" action="{{ url_for('register') }}">
+                    
+                    <div class="form-group">
+                        <label class="form-label"><i class="fa-solid fa-user-large"></i> Full Patient Name *</label>
+                        <input type="text" name="name" class="form-control" placeholder="e.g. Ramesh Kumar" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label"><i class="fa-solid fa-at"></i> Username *</label>
+                        <input type="text" name="username" class="form-control" placeholder="Choose a username" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label"><i class="fa-solid fa-phone"></i> Phone Number *</label>
+                        <input type="tel" name="phone" class="form-control" placeholder="+91 98765 43210" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label"><i class="fa-solid fa-envelope"></i> Email Address (Optional)</label>
+                        <input type="email" name="email" class="form-control" placeholder="patient@example.com">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label"><i class="fa-solid fa-lock"></i> Password *</label>
+                        <input type="password" name="password" class="form-control" placeholder="Create a password" required>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block" style="padding: 12px; font-size: 1rem; margin-top: 20px;">
+                        <i class="fa-solid fa-user-check"></i> Complete Registration
+                    </button>
+
+                </form>
+
+                <div style="margin-top: 24px; font-size: 0.9rem; color: var(--text-muted); text-align: center;">
+                    Already registered? <a href="{{ url_for('login') }}" style="color: var(--cyan-primary); font-weight: 600;">Log In Here</a>
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <p>Real-Time Hospital Bed and ICU Availability System &copy; 2026</p>
+        </div>
+    </footer>
+
+</body>
+</html>

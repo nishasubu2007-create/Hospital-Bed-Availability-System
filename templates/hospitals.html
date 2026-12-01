@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital Directory & Search | Real-Time Hospital System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="container nav-wrapper">
+            <a href="{{ url_for('index') }}" class="brand">
+                <div class="brand-icon"><i class="fa-solid fa-hospital-user"></i></div>
+                <div class="brand-text">MED<span>AVAIL</span></div>
+            </a>
+
+            <ul class="nav-links">
+                <li><a href="{{ url_for('index') }}" class="nav-link"><i class="fa-solid fa-chart-line"></i> Dashboard</a></li>
+                <li><a href="{{ url_for('hospital_list') }}" class="nav-link active"><i class="fa-solid fa-hospital"></i> Hospitals</a></li>
+                <li><a href="{{ url_for('emergency') }}" class="nav-link emergency-btn"><i class="fa-solid fa-truck-medical"></i> Emergency Match</a></li>
+                {% if session.get('logged_in') %}
+                    {% if session.get('role') == 'admin' %}
+                        <li><a href="{{ url_for('admin') }}" class="nav-link"><i class="fa-solid fa-user-gear"></i> Admin Portal</a></li>
+                    {% else %}
+                        <li><a href="{{ url_for('patient_dashboard') }}" class="nav-link"><i class="fa-solid fa-user"></i> Patient Portal</a></li>
+                    {% endif %}
+                    <li><a href="{{ url_for('logout') }}" class="nav-link"><i class="fa-solid fa-right-from-bracket"></i> Logout</a></li>
+                {% else %}
+                    <li><a href="{{ url_for('login') }}" class="nav-link"><i class="fa-solid fa-right-to-bracket"></i> Login</a></li>
+                    <li><a href="{{ url_for('register') }}" class="nav-link"><i class="fa-solid fa-user-plus"></i> Register</a></li>
+                {% endif %}
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="container">
+
+        <header class="page-header">
+            <h1 class="page-title">Hospital Search & Directory</h1>
+            <p class="page-subtitle">Filter medical centers by city, state, or search any location to find nearest available resources.</p>
+        </header>
+
+        <!-- Search & Filter Controls -->
+        <section class="glass-panel" style="padding: 20px;">
+            <form method="GET" action="{{ url_for('hospital_list') }}">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; align-items: end;">
+                    
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                            <label class="form-label" style="margin: 0;"><i class="fa-solid fa-location-dot"></i> Location / City / State</label>
+                            <button type="button" id="useGpsHospitalsBtn" class="btn btn-secondary" style="padding: 2px 8px; font-size: 0.72rem; font-weight: 700; color: var(--emerald-primary);">
+                                <i class="fa-solid fa-crosshairs"></i> 📍 Near My GPS
+                            </button>
+                        </div>
+                        <input type="text" id="hospitalsLocationInput" name="location" class="form-control" placeholder="e.g. Hyderabad, Chennai, Puducherry..." value="{{ current_location }}">
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label"><i class="fa-solid fa-bed"></i> Required Bed Type</label>
+                        <select name="bed_type" class="form-select">
+                            <option value="all" {% if current_bed_type == 'all' %}selected{% endif %}>All Resource Types</option>
+                            <option value="icu" {% if current_bed_type == 'icu' %}selected{% endif %}>ICU Beds (>0)</option>
+                            <option value="ventilator" {% if current_bed_type == 'ventilator' %}selected{% endif %}>Ventilators (>0)</option>
+                            <option value="emergency" {% if current_bed_type == 'emergency' %}selected{% endif %}>Emergency Beds (>0)</option>
+                            <option value="general" {% if current_bed_type == 'general' %}selected{% endif %}>General Beds (>0)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label"><i class="fa-solid fa-signal"></i> Availability Status</label>
+                        <select name="status" class="form-select">
+                            <option value="all" {% if current_status == 'all' %}selected{% endif %}>All Statuses</option>
+                            <option value="available" {% if current_status == 'available' %}selected{% endif %}>Available (Green)</option>
+                            <option value="limited" {% if current_status == 'limited' %}selected{% endif %}>Limited (Yellow)</option>
+                            <option value="full" {% if current_status == 'full' %}selected{% endif %}>Full (Red)</option>
+                        </select>
+                    </div>
+
+                    <div style="display: flex; gap: 10px;">
+                        <button type="submit" class="btn btn-primary" style="flex: 1;">
+                            <i class="fa-solid fa-magnifying-glass"></i> Filter
+                        </button>
+                        <a href="{{ url_for('hospital_list') }}" class="btn btn-secondary">
+                            Reset
+                        </a>
+                    </div>
+
+                </div>
+            </form>
+        </section>
+
+        <!-- Hospital Cards List -->
+        <section>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
+                <h3 style="color: var(--text-light); font-size: 1.1rem;">
+                    Showing {{ hospitals|length }} Hospitals 
+                    {% if current_location %}
+                        <span style="color: var(--cyan-primary); font-size: 0.95rem; font-weight: 500;">(Sorted by Nearest Proximity to "{{ current_location }}")</span>
+                    {% endif %}
+                </h3>
+            </div>
+
+            {% if hospitals %}
+                <div class="hospital-grid">
+                    {% for h in hospitals %}
+                    <div class="hospital-card">
+                        <div>
+                            <div class="hospital-card-header">
+                                <div>
+                                    <div class="hospital-name">{{ h.name }}</div>
+                                    <div class="hospital-location">
+                                        <i class="fa-solid fa-location-dot" style="color: var(--cyan-primary);"></i> {{ h.location }}
+                                        {% if current_location and h.distance_km > 0 %}
+                                            <span style="color: var(--cyan-primary); font-weight: 700; margin-left: 6px;">({{ h.distance_km }} km away)</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div>
+                                    {% if h.status == 'Available' %}
+                                        <span class="badge badge-available"><span class="badge-dot"></span> Available</span>
+                                    {% elif h.status == 'Limited' %}
+                                        <span class="badge badge-limited"><span class="badge-dot"></span> Limited</span>
+                                    {% else %}
+                                        <span class="badge badge-full"><span class="badge-dot"></span> Full</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <p style="font-size: 0.85rem; color: var(--text-muted); margin: 8px 0;">
+                                {{ h.address }}
+                            </p>
+
+                            <!-- Resource breakdown pills -->
+                            <div class="resource-pill-grid">
+                                <div class="resource-pill">
+                                    <div class="resource-label">General Beds</div>
+                                    <div class="resource-count">{{ h.available_beds }} / {{ h.total_beds }}</div>
+                                </div>
+                                <div class="resource-pill">
+                                    <div class="resource-label">ICU Beds</div>
+                                    <div class="resource-count" style="color: #10b981;">{{ h.available_icu }} / {{ h.total_icu }}</div>
+                                </div>
+                                <div class="resource-pill">
+                                    <div class="resource-label">Ventilators</div>
+                                    <div class="resource-count" style="color: #f59e0b;">{{ h.available_ventilators }} / {{ h.total_ventilators }}</div>
+                                </div>
+                                <div class="resource-pill">
+                                    <div class="resource-label">Emergency</div>
+                                    <div class="resource-count" style="color: #ef4444;">{{ h.available_emergency }} / {{ h.total_emergency }}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="margin-top: 16px; display: flex; gap: 8px; flex-wrap: wrap;">
+                            <a href="{{ url_for('hospital_detail', hospital_id=h.id) }}{% if current_location %}?origin={{ current_location }}{% endif %}" class="btn btn-secondary" style="flex: 1; text-align: center; font-size: 0.85rem; padding: 8px 10px;">
+                                Details <i class="fa-solid fa-chevron-right"></i>
+                            </a>
+                            <a href="{{ url_for('hospital_detail', hospital_id=h.id) }}{% if current_location %}?origin={{ current_location }}{% endif %}#routeMapSection" class="btn btn-secondary" style="flex: 1; text-align: center; font-size: 0.85rem; padding: 8px 10px;">
+                                <i class="fa-solid fa-route"></i> 🗺️ Route Map
+                            </a>
+                            <a href="{{ url_for('hospital_detail', hospital_id=h.id) }}{% if current_location %}?origin={{ current_location }}{% endif %}#directBookingSection" class="btn btn-primary" style="flex: 1.2; text-align: center; font-size: 0.85rem; padding: 8px 10px; font-weight: 700;">
+                                <i class="fa-solid fa-bed"></i> Reserve Bed
+                            </a>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="glass-panel" style="text-align: center; padding: 48px;">
+                    <i class="fa-solid fa-hospital-circle-xmark" style="font-size: 3rem; color: var(--text-muted); margin-bottom: 16px;"></i>
+                    <h3 style="color: var(--text-main);">No Hospitals Found</h3>
+                    <p style="color: var(--text-muted); margin-top: 8px;">Try clearing search filters or entering a different location.</p>
+                    <a href="{{ url_for('hospital_list') }}" class="btn btn-primary" style="margin-top: 20px;">
+                        Show All Hospitals
+                    </a>
+                </div>
+            {% endif %}
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <p>Real-Time Hospital Bed and ICU Availability System &copy; 2026</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const gpsBtn = document.getElementById('useGpsHospitalsBtn');
+            const locInput = document.getElementById('hospitalsLocationInput');
+            if (gpsBtn && locInput) {
+                gpsBtn.addEventListener('click', () => {
+                    if ('geolocation' in navigator) {
+                        gpsBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Getting GPS...';
+                        navigator.geolocation.getCurrentPosition(
+                            (pos) => {
+                                const lat = pos.coords.latitude;
+                                const lng = pos.coords.longitude;
+                                locInput.value = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+                                gpsBtn.innerHTML = '<i class="fa-solid fa-check"></i> GPS Set';
+                                locInput.form.submit();
+                            },
+                            (err) => {
+                                alert('GPS permission denied. Please enter location manually.');
+                                gpsBtn.innerHTML = '<i class="fa-solid fa-crosshairs"></i> 📍 Near My GPS';
+                            },
+                            { enableHighAccuracy: true, timeout: 8000 }
+                        );
+                    } else {
+                        alert('Geolocation not supported by browser.');
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>

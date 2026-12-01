@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emergency Resource Matching | Real-Time Hospital System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="container nav-wrapper">
+            <a href="{{ url_for('index') }}" class="brand">
+                <div class="brand-icon"><i class="fa-solid fa-hospital-user"></i></div>
+                <div class="brand-text">MED<span>AVAIL</span></div>
+            </a>
+
+            <ul class="nav-links">
+                <li><a href="{{ url_for('index') }}" class="nav-link"><i class="fa-solid fa-chart-line"></i> Dashboard</a></li>
+                <li><a href="{{ url_for('hospital_list') }}" class="nav-link"><i class="fa-solid fa-hospital"></i> Hospitals</a></li>
+                <li><a href="{{ url_for('emergency') }}" class="nav-link emergency-btn active"><i class="fa-solid fa-truck-medical"></i> Emergency Match</a></li>
+                {% if session.get('logged_in') %}
+                    {% if session.get('role') == 'admin' %}
+                        <li><a href="{{ url_for('admin') }}" class="nav-link"><i class="fa-solid fa-user-gear"></i> Admin Portal</a></li>
+                    {% else %}
+                        <li><a href="{{ url_for('patient_dashboard') }}" class="nav-link"><i class="fa-solid fa-user"></i> Patient Portal</a></li>
+                    {% endif %}
+                    <li><a href="{{ url_for('logout') }}" class="nav-link"><i class="fa-solid fa-right-from-bracket"></i> Logout</a></li>
+                {% else %}
+                    <li><a href="{{ url_for('login') }}" class="nav-link"><i class="fa-solid fa-right-to-bracket"></i> Login</a></li>
+                    <li><a href="{{ url_for('register') }}" class="nav-link"><i class="fa-solid fa-user-plus"></i> Register</a></li>
+                {% endif %}
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="container">
+
+        <header class="page-header">
+            <h1 class="page-title">Emergency Patient Admission & Resource Matching Engine</h1>
+            <p class="page-subtitle">Enter patient details, accident location, and medical requirements to find and reserve the nearest available ICU, Ventilator, or Emergency Bed.</p>
+        </header>
+
+        <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 28px; margin-bottom: 40px;">
+
+            <!-- Left Form Panel -->
+            <div>
+                <section class="glass-panel" style="border: 2px solid var(--border-cyan);">
+                    <h3 class="panel-title" style="margin-bottom: 20px; color: var(--cyan-primary);">
+                        <i class="fa-solid fa-user-hospital"></i> Patient Admission Parameters
+                    </h3>
+
+                    <form id="emergencyMatchForm">
+
+                        <!-- Patient Full Name -->
+                        <div class="form-group">
+                            <label class="form-label"><i class="fa-solid fa-user-large"></i> Patient Full Name</label>
+                            <input type="text" id="patientName" class="form-control" value="" placeholder="Enter Patient Full Name (Optional)">
+                        </div>
+
+                        <!-- Emergency Contact Phone -->
+                        <div class="form-group">
+                            <label class="form-label"><i class="fa-solid fa-phone"></i> Emergency Contact Phone</label>
+                            <input type="tel" id="patientPhone" class="form-control" value="" placeholder="Enter Contact Phone Number (Optional)">
+                        </div>
+
+                        <!-- Quick Location Select Preset Buttons -->
+                        <div class="form-group">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                                <label class="form-label" style="margin: 0;"><i class="fa-solid fa-location-crosshairs"></i> Accident / Patient Location *</label>
+                                <button type="button" id="useGpsBtnEmergency" class="btn btn-primary" style="padding: 4px 10px; font-size: 0.78rem; font-weight: 700;">
+                                    <i class="fa-solid fa-crosshairs"></i> 📍 Use My Live GPS
+                                </button>
+                            </div>
+                            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px;">
+                                <button type="button" class="btn btn-secondary" style="padding: 4px 8px; font-size: 0.75rem;" onclick="setAccidentLoc('Chennai')">📍 Chennai</button>
+                                <button type="button" class="btn btn-secondary" style="padding: 4px 8px; font-size: 0.75rem;" onclick="setAccidentLoc('Bangalore')">📍 Bangalore</button>
+                                <button type="button" class="btn btn-secondary" style="padding: 4px 8px; font-size: 0.75rem;" onclick="setAccidentLoc('Puducherry')">📍 Puducherry</button>
+                                <button type="button" class="btn btn-secondary" style="padding: 4px 8px; font-size: 0.75rem;" onclick="setAccidentLoc('Coimbatore')">📍 Coimbatore</button>
+                                <button type="button" class="btn btn-secondary" style="padding: 4px 8px; font-size: 0.75rem;" onclick="setAccidentLoc('Hyderabad')">📍 Hyderabad</button>
+                            </div>
+                            <input type="text" id="accidentLocation" class="form-control" placeholder="Type city or suburb e.g. Chennai, Bangalore, Puducherry" value="Chennai" required>
+                            <div id="gpsStatusEmergency" style="margin-top: 6px; font-size: 0.8rem;"></div>
+                        </div>
+
+                        <!-- Emergency Condition Level -->
+                        <div class="form-group">
+                            <label class="form-label"><i class="fa-solid fa-triangle-exclamation"></i> Emergency Severity Level</label>
+                            <select id="emergencyLevel" class="form-select">
+                                <option value="Critical" selected>Critical (Accident / Life Threatening)</option>
+                                <option value="Severe">Severe (Immediate Medical Attention)</option>
+                                <option value="Moderate">Moderate (Urgent Care Needed)</option>
+                            </select>
+                        </div>
+
+                        <!-- Primary Required Resource -->
+                        <div class="form-group">
+                            <label class="form-label"><i class="fa-solid fa-bed-pulse"></i> Primary Required Resource</label>
+                            <select id="requiredResource" class="form-select">
+                                <option value="icu" selected>ICU Bed (Critical Care)</option>
+                                <option value="ventilator">Ventilator Unit</option>
+                                <option value="emergency">Emergency Bed</option>
+                                <option value="general">General Ward Bed</option>
+                            </select>
+                        </div>
+
+                        <!-- Critical Capability Toggles -->
+                        <div class="form-group">
+                            <label class="form-label">Mandatory Medical Requirements</label>
+                            <div style="display: flex; flex-direction: column; gap: 10px; background: rgba(0, 242, 254, 0.05); padding: 12px; border-radius: 8px;">
+                                <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--text-light); font-size: 0.9rem;">
+                                    <input type="checkbox" id="requireICU" checked style="accent-color: var(--cyan-primary); width: 16px; height: 16px;">
+                                    Mandatory ICU Availability
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--text-light); font-size: 0.9rem;">
+                                    <input type="checkbox" id="requireVentilator" style="accent-color: var(--cyan-primary); width: 16px; height: 16px;">
+                                    Mandatory Ventilator Unit
+                                </label>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block" style="padding: 14px; font-weight: 700;">
+                            <i class="fa-solid fa-calculator"></i> Find & Rank Nearest Hospitals
+                        </button>
+                    </form>
+                </section>
+            </div>
+
+            <!-- Right Results Panel -->
+            <div>
+                <div id="matchLoading" style="display: none; text-align: center; padding: 60px 0;">
+                    <i class="fa-solid fa-gear fa-spin" style="font-size: 3rem; color: var(--cyan-primary); margin-bottom: 16px;"></i>
+                    <h3 style="color: var(--text-main);">Evaluating Proximity & Capacity...</h3>
+                    <p style="color: var(--text-muted);">Finding nearest available emergency hospitals for admission</p>
+                </div>
+
+                <div id="matchResults">
+                    <div class="glass-panel" style="text-align: center; padding: 48px;">
+                        <i class="fa-solid fa-shield-heart" style="font-size: 3.5rem; color: var(--cyan-primary); opacity: 0.5; margin-bottom: 16px;"></i>
+                        <h3 style="color: var(--text-main);">Ready to Match & Admit Patient</h3>
+                        <p style="color: var(--text-muted); margin-top: 8px; max-width: 450px; margin-left: auto; margin-right: auto;">
+                            Fill in patient name, phone number, and location on the left, then click <strong>Find & Rank Nearest Hospitals</strong> to view and reserve beds.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <p>Real-Time Hospital Bed and ICU Availability System &copy; 2026</p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/emergency.js') }}"></script>
+    <script>
+        function setAccidentLoc(locName) {
+            document.getElementById('accidentLocation').value = locName;
+        }
+    </script>
+</body>
+</html>
